@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
             }"></span>
           </div>
           <div class="legend-title">
-            <h3>风险等级（R_rank）</h3>
+            <h3>等级（R_rank）</h3>
             <button v-if="enabledCategories.length < categories.length" type="button" class="inline-link" @click="showAllCategories">显示全部</button>
             <Eye v-else aria-hidden="true" :size="15" />
           </div>

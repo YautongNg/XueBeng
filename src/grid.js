@@ -1,7 +1,7 @@
 export const categories = [
-  { key: '1', label: '低风险', color: '#dec453' },
-  { key: '2', label: '中风险', color: '#24a0aa' },
-  { key: '3', label: '高风险', color: '#cf644c' },
+  { key: '1', label: '低', color: '#dec453' },
+  { key: '2', label: '中', color: '#24a0aa' },
+  { key: '3', label: '高', color: '#cf644c' },
   { key: 'unknown', label: '未分类', color: '#9da9ac' },
 ]
 
