@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
     <div class="page-intro">
       <div>
         <div class="page-intro__title">
-          <h1>月度格网地图</h1>
+          <h1>阿勒泰雪崩风险监测</h1>
           <span v-if="isDemo" class="demo-chip"><span aria-hidden="true"></span>示例数据</span>
         </div>
         <p>按月浏览阿勒泰雪崩风险格网，点击地图查看单元属性。</p>
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
         </section>
       </aside>
 
-      <section class="map-card" aria-label="月度格网地图" :aria-busy="catalogLoading || monthLoading">
+      <section class="map-card" aria-label="阿勒泰雪崩风险监测" :aria-busy="catalogLoading || monthLoading">
         <div class="map-stage">
           <GridMap ref="map" :geojson="geojson" :category-keys="enabledCategories"
             :selected-id="picked?.id ?? null" :basemap="basemap" :tianditu-key="tiandituKey" :demo="isDemo"
