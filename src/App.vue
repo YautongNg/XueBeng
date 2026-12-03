@@ -35,8 +35,6 @@ const months = computed(() => catalog.value?.months ?? [])
 const isDemo = computed(() => catalog.value?.demo === true)
 const activeEntry = computed(() => months.value.find(({ id }) => id === activeId.value) ?? null)
 const activeIndex = computed(() => months.value.findIndex(({ id }) => id === activeId.value))
-// The R_ prefix means "risk", so snow-depth data uses the neutral label "rank".
-const rankLabel = computed(() => activeEntry.value?.dataset === 'snowdepth' ? 'rank' : 'R_rank')
 const featureCount = computed(() => geojson.value?.features.length ?? 0)
 const legend = computed(() => {
   const counts = new Map(categories.map(({ key }) => [key, 0]))
@@ -276,7 +274,7 @@ onBeforeUnmount(() => {
             }"></span>
           </div>
           <div class="legend-title">
-            <h3>等级（{{ rankLabel }}）</h3>
+            <h3>等级（rank）</h3>
             <button v-if="enabledCategories.length < categories.length" type="button" class="inline-link" @click="showAllCategories">显示全部</button>
             <Eye v-else aria-hidden="true" :size="15" />
           </div>
@@ -303,7 +301,7 @@ onBeforeUnmount(() => {
           <dl class="feature-fields">
             <div><dt>格网编号</dt><dd>{{ picked.id }}</dd></div>
             <div>
-              <dt>{{ rankLabel }}</dt>
+              <dt>rank</dt>
               <dd><span class="swatch" :style="{ '--swatch': pickedCategory.color }" aria-hidden="true"></span>{{ pickedCategory.key === 'unknown' ? pickedCategory.label : `${pickedCategory.key} · ${pickedCategory.label}` }}</dd>
             </div>
             <div><dt>经纬度</dt><dd title="WGS 84（EPSG:4326）">{{ formatCoordinates(picked.coordinates) }}</dd></div>
