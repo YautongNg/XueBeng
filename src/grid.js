@@ -9,7 +9,7 @@ const byKey = new Map(categories.map((category) => [category.key, category]))
 export const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 
 export function categoryFor(properties) {
-  const rank = properties?.R_rank
+  const rank = properties?.R_rank ?? properties?.XueShenRan
   if (typeof rank !== 'number' && typeof rank !== 'string') return byKey.get('unknown')
   const key = String(rank).trim().replace(/\.0+$/, '')
   return byKey.get(key) ?? byKey.get('unknown')

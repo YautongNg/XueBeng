@@ -49,7 +49,7 @@ const shownCount = computed(() => legend.value.reduce((count, row) => (
 ), 0))
 const pickedCategory = computed(() => categoryFor(picked.value?.properties))
 const pickedFields = computed(() => Object.entries(picked.value?.properties ?? {}).filter(
-  ([key, value]) => !['id', 'category', 'geometry', 'LON', 'LAT', 'GRID_X', 'GRID_Y', 'R_rank'].includes(key) && value !== null && value !== '',
+  ([key, value]) => !['id', 'category', 'geometry', 'LON', 'LAT', 'GRID_X', 'GRID_Y', 'R_rank', 'XueShenRan'].includes(key) && value !== null && value !== '',
 ))
 const zoom = computed(() => mapState.value?.zoom)
 const mapCenter = computed(() => formatCoordinates(mapState.value?.center))
@@ -167,7 +167,7 @@ function closeMenus(event) {
 }
 
 function fieldLabel(key) {
-  return { value: '格网数值', areaKm2: '单元面积', R: '雪崩风险值' }[key] ?? key
+  return { value: '格网数值', areaKm2: '单元面积', R: '雪崩风险值', XueShenMax: '雪深最大值', XueShenRan: '雪深等级' }[key] ?? key
 }
 
 function fieldValue(key, value) {
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
             }"></span>
           </div>
           <div class="legend-title">
-            <h3>等级（R_rank）</h3>
+            <h3>等级（{{ activeEntry?.dataset === 'snowdepth' ? 'XueShenRan' : 'R_rank' }}）</h3>
             <button v-if="enabledCategories.length < categories.length" type="button" class="inline-link" @click="showAllCategories">显示全部</button>
             <Eye v-else aria-hidden="true" :size="15" />
           </div>
