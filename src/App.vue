@@ -7,12 +7,12 @@ import {
 } from '@lucide/vue'
 import GridMap from './components/GridMap.vue'
 import { getCatalog, getMonthGeoJSON } from './api.js'
-import { categories, categoryFor, formatCoordinates, monthLabel, number } from './grid.js'
+import { categories, categoryFor, entryLabel, formatCoordinates, number } from './grid.js'
 
 const tiandituKey = (import.meta.env.VITE_TDT_KEY || '').trim()
 const catalog = shallowRef(null)
 const geojson = shallowRef(null)
-const activeMonth = ref('')
+const activeId = ref('')
 const catalogLoading = ref(true)
 const catalogError = ref(false)
 const monthLoading = ref(false)
@@ -30,9 +30,11 @@ const detailCard = ref(null)
 let catalogRequest
 let monthRequest
 
+const datasetOrder = { risk: 0, snowdepth: 1 }
 const months = computed(() => catalog.value?.months ?? [])
 const isDemo = computed(() => catalog.value?.demo === true)
-const activeIndex = computed(() => months.value.findIndex(({ month }) => month === activeMonth.value))
+const activeEntry = computed(() => months.value.find(({ id }) => id === activeId.value) ?? null)
+const activeIndex = computed(() => months.value.findIndex(({ id }) => id === activeId.value))
 const featureCount = computed(() => geojson.value?.features.length ?? 0)
 const legend = computed(() => {
   const counts = new Map(categories.map(({ key }) => [key, 0]))
@@ -52,34 +54,34 @@ const pickedFields = computed(() => Object.entries(picked.value?.properties ?? {
 const zoom = computed(() => mapState.value?.zoom)
 const mapCenter = computed(() => formatCoordinates(mapState.value?.center))
 
-function requestedMonth() {
+function requestedId() {
   return new URLSearchParams(window.location.search).get('month')
 }
 
-function setLocationMonth(month) {
+function setLocationId(id) {
   const url = new URL(window.location.href)
   url.hash = ''
-  if (month) url.searchParams.set('month', month)
+  if (id) url.searchParams.set('month', id)
   else url.searchParams.delete('month')
   if (url.href !== window.location.href) window.history.pushState(null, '', url)
 }
 
 function followLocation() {
-  const fromUrl = requestedMonth()
-  activeMonth.value = months.value.find(({ month }) => month === fromUrl)?.month ?? months.value[0]?.month ?? ''
+  const fromUrl = requestedId()
+  activeId.value = months.value.find(({ id }) => id === fromUrl)?.id ?? months.value[0]?.id ?? ''
 }
 
-function chooseMonth(month) {
+function chooseMonth(id) {
   if (monthMenu.value?.open) {
     monthMenu.value.open = false
     monthMenu.value.querySelector('summary')?.focus()
   }
-  if (month === activeMonth.value) return
-  activeMonth.value = month
-  setLocationMonth(month)
+  if (id === activeId.value) return
+  activeId.value = id
+  setLocationId(id)
 }
 
-async function loadCatalog(preferred = requestedMonth()) {
+async function loadCatalog(preferred = requestedId()) {
   catalogRequest?.abort()
   const controller = new AbortController()
   catalogRequest = controller
@@ -89,29 +91,34 @@ async function loadCatalog(preferred = requestedMonth()) {
     const result = await getCatalog(controller.signal)
     if (controller.signal.aborted) return
     if (!Array.isArray(result.months)) throw new Error('Invalid catalog')
-    catalog.value = { ...result, months: [...result.months].sort((a, b) => b.month.localeCompare(a.month)) }
-    const newMonth = months.value.find(({ month }) => month === preferred)?.month ?? months.value[0]?.month ?? ''
-    if (newMonth && newMonth === activeMonth.value) void loadMonth(newMonth)
-    else activeMonth.value = newMonth
+    catalog.value = {
+      ...result,
+      months: [...result.months].sort((a, b) => (
+        b.month.localeCompare(a.month) || (datasetOrder[a.dataset] ?? 9) - (datasetOrder[b.dataset] ?? 9)
+      )),
+    }
+    const newId = months.value.find(({ id }) => id === preferred)?.id ?? months.value[0]?.id ?? ''
+    if (newId && newId === activeId.value) void loadMonth(newId)
+    else activeId.value = newId
   } catch (error) {
     if (!controller.signal.aborted) {
       catalogError.value = true
       catalog.value = null
-      activeMonth.value = ''
+      activeId.value = ''
     }
   } finally {
     if (!controller.signal.aborted) catalogLoading.value = false
   }
 }
 
-async function loadMonth(month) {
+async function loadMonth(id) {
   monthRequest?.abort()
   const controller = new AbortController()
   monthRequest = controller
   geojson.value = null
   picked.value = null
   monthError.value = false
-  const entry = months.value.find((item) => item.month === month)
+  const entry = months.value.find((item) => item.id === id)
   monthLoading.value = Boolean(entry)
   if (!entry) return
   try {
@@ -175,7 +182,7 @@ function inspectOnMobile() {
   detailCard.value?.focus({ preventScroll: true })
 }
 
-watch(activeMonth, loadMonth)
+watch(activeId, loadMonth)
 onMounted(() => {
   void loadCatalog()
   window.addEventListener('popstate', followLocation)
@@ -223,26 +230,26 @@ onBeforeUnmount(() => {
         <span class="period__label">观测月份</span>
         <div class="period__controls">
           <button class="period__arrow" type="button" title="上一个已发布月份" aria-label="上一个已发布月份"
-            :disabled="activeIndex < 0 || activeIndex >= months.length - 1" @click="chooseMonth(months[activeIndex + 1].month)">
+            :disabled="activeIndex < 0 || activeIndex >= months.length - 1" @click="chooseMonth(months[activeIndex + 1].id)">
             <ChevronLeft aria-hidden="true" :size="18" />
           </button>
           <details ref="monthMenu" class="period-menu">
             <summary class="period-menu__trigger">
               <CalendarDays aria-hidden="true" :size="17" />
-              <span>{{ monthLabel(activeMonth) }}</span>
+              <span>{{ entryLabel(activeEntry) }}</span>
               <ChevronDown aria-hidden="true" :size="15" class="down-icon" />
             </summary>
             <div class="menu-surface period-menu__items" aria-label="已发布的月份">
               <p v-if="!months.length" class="menu-empty">{{ catalogLoading ? '正在读取月份' : '暂无可选月份' }}</p>
-              <button v-for="entry in months" :key="entry.month" type="button" :aria-pressed="entry.month === activeMonth"
-                @click="chooseMonth(entry.month)">
-                <span>{{ monthLabel(entry.month) }}</span>
-                <span v-if="entry.month === months[0].month" class="latest-tag">最新</span>
+              <button v-for="entry in months" :key="entry.id" type="button" :aria-pressed="entry.id === activeId"
+                @click="chooseMonth(entry.id)">
+                <span>{{ entryLabel(entry) }}</span>
+                <span v-if="entry.id === months[0]?.id" class="latest-tag">最新</span>
               </button>
             </div>
           </details>
           <button class="period__arrow" type="button" title="下一个已发布月份" aria-label="下一个已发布月份"
-            :disabled="activeIndex <= 0" @click="chooseMonth(months[activeIndex - 1].month)">
+            :disabled="activeIndex <= 0" @click="chooseMonth(months[activeIndex - 1].id)">
             <ChevronRight aria-hidden="true" :size="18" />
           </button>
         </div>
@@ -254,7 +261,7 @@ onBeforeUnmount(() => {
         <section class="info-card layer-card" aria-labelledby="layer-title">
           <div class="card-title">
             <h2 id="layer-title"><Layers2 aria-hidden="true" :size="16" /> 格网概览</h2>
-            <span v-if="activeMonth" class="card-period">{{ activeMonth }}</span>
+            <span v-if="activeEntry" class="card-period">{{ entryLabel(activeEntry) }}</span>
           </div>
           <div class="grid-total">
             <strong>{{ geojson ? number.format(featureCount) : '—' }}</strong>
@@ -308,10 +315,10 @@ onBeforeUnmount(() => {
             <span class="card-period">{{ months.length }} 期</span>
           </div>
           <div v-if="months.length" class="archive-list">
-            <button v-for="(entry, index) in months" :key="entry.month" type="button" class="archive-row"
-              :aria-pressed="entry.month === activeMonth" @click="chooseMonth(entry.month)">
+            <button v-for="(entry, index) in months" :key="entry.id" type="button" class="archive-row"
+              :aria-pressed="entry.id === activeId" @click="chooseMonth(entry.id)">
               <span class="archive-row__dot" aria-hidden="true"></span>
-              <span>{{ monthLabel(entry.month) }}</span>
+              <span>{{ entryLabel(entry) }}</span>
               <span v-if="index === 0" class="latest-tag">最新</span>
               <ChevronRight v-else aria-hidden="true" :size="14" class="archive-row__arrow" />
             </button>
@@ -326,9 +333,9 @@ onBeforeUnmount(() => {
             :selected-id="picked?.id ?? null" :basemap="basemap" :tianditu-key="tiandituKey" :demo="isDemo"
             @select="picked = $event" @basemap-status="mapStatus = $event" @map-state="mapState = $event" />
 
-          <div v-if="activeMonth" class="map-ribbon">
+          <div v-if="activeId" class="map-ribbon">
             <span class="map-ribbon__icon"><Layers2 :size="15" aria-hidden="true" /></span>
-            <span><strong>月度格网</strong><span class="map-ribbon__period">{{ activeMonth }}</span></span>
+            <span><strong>格网观测</strong><span class="map-ribbon__period">{{ entryLabel(activeEntry) }}</span></span>
           </div>
 
           <details ref="basemapMenu" class="basemap-menu">
@@ -353,14 +360,14 @@ onBeforeUnmount(() => {
               :disabled="!featureCount" @click="map?.fitData()"><Focus aria-hidden="true" :size="19" /></button>
           </div>
 
-          <div v-if="catalogLoading || monthLoading || catalogError || monthError || !activeMonth" class="map-feedback" role="status">
+          <div v-if="catalogLoading || monthLoading || catalogError || monthError || !activeId" class="map-feedback" role="status">
             <template v-if="catalogLoading || monthLoading">
               <LoaderCircle aria-hidden="true" :size="20" class="spinner" /> <span>正在加载地图…</span>
             </template>
             <template v-else-if="catalogError || monthError">
               <TriangleAlert aria-hidden="true" :size="20" />
               <span>{{ catalogError ? '月份目录加载失败' : '本期格网加载失败' }}</span>
-              <button type="button" class="inline-link" @click="catalogError ? loadCatalog() : loadMonth(activeMonth)">重试</button>
+              <button type="button" class="inline-link" @click="catalogError ? loadCatalog() : loadMonth(activeId)">重试</button>
             </template>
             <template v-else><MapIcon aria-hidden="true" :size="20" /> <span>暂无发布的月度地图</span></template>
           </div>
@@ -390,7 +397,7 @@ onBeforeUnmount(() => {
     </div>
     <ol class="guide-steps">
       <li><strong>导出格网文件</strong><span>在 GIS 软件中将面格网导出为 WGS 84（EPSG:4326）的 GeoJSON。</span></li>
-      <li><strong>提交月度文件</strong><span>以 YYYY-MM.geojson 命名，上传到 GitHub 仓库的 data/months/ 目录并提交到默认分支。</span></li>
+      <li><strong>区分数据类型</strong><span>雪崩风险用 YYYY-MM.geojson（或 YYYY-MM-risk.geojson）；雪深用 YYYY-MM-snowdepth.geojson。两类文件放在 data/months/ 目录，提交到默认分支。</span></li>
       <li><strong>查看公开地图</strong><span>GitHub Pages 部署成功后，访客用同一个网址就能查看新一期及历史月份。</span></li>
     </ol>
     <div class="dialog-actions">

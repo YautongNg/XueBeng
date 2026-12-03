@@ -21,6 +21,21 @@ export function monthLabel(month) {
   return `${year} 年 ${Number(monthNumber)} 月`
 }
 
+const datasetLabels = {
+  risk: '雪崩风险',
+  snowdepth: '雪深',
+}
+
+export function datasetLabel(dataset) {
+  return datasetLabels[dataset] ?? datasetLabels.risk
+}
+
+export function entryLabel(entry) {
+  if (!entry?.month) return '选择月份'
+  const [year, monthNumber] = entry.month.split('-')
+  return `${year}年${Number(monthNumber)}月${datasetLabel(entry.dataset)}`
+}
+
 export function formatCoordinates(coordinates) {
   if (!coordinates) return '—'
   const [longitude, latitude] = coordinates

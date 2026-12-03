@@ -4,10 +4,10 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HttpError } from '../shared/errors.mjs';
-import { isMonth, maxUploadBytes, validateGeoJson } from '../shared/geojson.mjs';
-import { publishMonthOnGitHub } from '../shared/github.mjs';
+import { dataFileName, datasets, entryId, isDataset, isMonth, maxUploadBytes, validateGeoJson } from '../shared/geojson.mjs';
+import { publishFileOnGitHub } from '../shared/github.mjs';
 import {
-  createCatalog, getDataDirectory, getMonthSource, projectDirectory, publishMonthLocally,
+  createCatalog, getDataDirectory, getMonthSource, projectDirectory, publishEntryLocally,
 } from './months.mjs';
 
 const uploadSizeMessage = '上传请求不能超过 15 MiB。';
@@ -124,6 +124,16 @@ async function handlePublish(request, response, config) {
   if (!isMonth(month)) {
     throw new HttpError(400, '月份必须采用 YYYY-MM 格式。');
   }
+  const dataset = upload.dataset ?? 'risk';
+  if (!isDataset(dataset)) {
+    throw new HttpError(400, '数据类型必须为 risk（雪崩风险）或 snowdepth（雪深）。');
+  }
+  const entry = {
+    id: entryId(month, dataset),
+    month,
+    dataset,
+    fileName: dataFileName(month, dataset),
+  };
   let count;
   try {
     count = validateGeoJson(geojson);
@@ -137,26 +147,30 @@ async function handlePublish(request, response, config) {
     throw new HttpError(400, 'GeoJSON 的属性结构无法保存。');
   }
 
+  const published = { id: entry.id, month, dataset, fileName: entry.fileName, count, mode: config.mode };
   if (config.mode === 'github') {
-    const commit = await publishMonthOnGitHub(config.github, month, bytes.toString('base64'));
-    sendJson(response, 201, { month, count, mode: config.mode, ...commit });
+    const commit = await publishFileOnGitHub(config.github, entry.fileName, bytes.toString('base64'), datasets[dataset].label);
+    sendJson(response, 201, { ...published, ...commit });
   } else {
-    await publishMonthLocally(config.dataDirectory, month, bytes);
-    response.setHeader('Location', `/api/months/${month}`);
-    sendJson(response, 201, { month, count, mode: config.mode });
+    await publishEntryLocally(config.dataDirectory, entry, bytes);
+    response.setHeader('Location', `/api/months/${entry.id}`);
+    sendJson(response, 201, published);
   }
 }
 
-async function sendMonth(response, dataDirectory, month, demo) {
-  const source = await getMonthSource(dataDirectory);
-  if (!source.months.includes(month) || (demo !== undefined && source.demo !== demo)) {
-    throw new HttpError(404, '该月份没有可用的数据。');
-  }
-  const bytes = await readFile(join(source.directory, `${month}.geojson`)).catch((error) => {
-    if (error.code === 'ENOENT') throw new HttpError(404, '该月份没有可用的数据。');
+async function sendEntry(response, source, entry) {
+  if (!entry) throw new HttpError(404, '该月份和数据类型没有可用的数据。');
+  const bytes = await readFile(join(source.directory, entry.fileName)).catch((error) => {
+    if (error.code === 'ENOENT') throw new HttpError(404, '该月份和数据类型没有可用的数据。');
     throw error;
   });
   sendData(response, 200, bytes, geoJsonType);
+}
+
+async function sendMonth(response, dataDirectory, id, demo) {
+  const source = await getMonthSource(dataDirectory);
+  if (demo !== undefined && source.demo !== demo) throw new HttpError(404, '该月份和数据类型没有可用的数据。');
+  await sendEntry(response, source, source.entries.find((entry) => entry.id === id));
 }
 
 function methodNotAllowed(response, methods) {
@@ -166,8 +180,8 @@ function methodNotAllowed(response, methods) {
 
 async function handleApi(request, response, pathname, config) {
   setCorsHeaders(request, response, config.allowedOrigin);
-  const month = /^\/api\/months\/([^/]+)$/.exec(pathname)?.[1];
-  if (pathname !== '/api/status' && pathname !== '/api/months' && !month) {
+  const requestedId = /^\/api\/months\/([^/]+)$/.exec(pathname)?.[1];
+  if (pathname !== '/api/status' && pathname !== '/api/months' && !requestedId) {
     throw new HttpError(404, '接口不存在。');
   }
 
@@ -192,11 +206,9 @@ async function handleApi(request, response, pathname, config) {
     sendJson(response, 200, { publishEnabled: config.publishEnabled, mode: config.mode });
   } else if (pathname === '/api/months') {
     const source = await getMonthSource(config.dataDirectory);
-    sendJson(response, 200, await createCatalog(source, (entry) => `/api/months/${entry}`));
-  } else if (isMonth(month)) {
-    await sendMonth(response, config.dataDirectory, month);
+    sendJson(response, 200, await createCatalog(source, (entry) => `/api/months/${entry.id}`));
   } else {
-    throw new HttpError(404, '该月份没有可用的数据。');
+    await sendMonth(response, config.dataDirectory, requestedId);
   }
 }
 
@@ -228,11 +240,15 @@ async function handleRead(request, response, pathname, config) {
       return;
     }
     const monthAsset = /^\/(demo|data)\/months\/([^/]+)\.geojson$/.exec(pathname);
-    if (monthAsset && isMonth(monthAsset[2])) {
-      await sendMonth(response, config.dataDirectory, monthAsset[2], monthAsset[1] === 'demo');
-      return;
+    if (monthAsset) {
+      const source = await getMonthSource(config.dataDirectory);
+      const entry = source.entries.find((item) => item.fileName === `${monthAsset[2]}.geojson`);
+      if (entry && source.demo === (monthAsset[1] === 'demo')) {
+        await sendEntry(response, source, entry);
+        return;
+      }
     }
-    if (/^\/(?:demo|data)\/months(?:\/|$)/.test(pathname)) throw new HttpError(404, '该月份没有可用的数据。');
+    if (/^\/(?:demo|data)\/months(?:\/|$)/.test(pathname)) throw new HttpError(404, '该月份和数据类型没有可用的数据。');
   }
   if (await serveBuiltAsset(response, pathname, useLiveData)) return;
   throw new HttpError(404, '页面或文件不存在。');

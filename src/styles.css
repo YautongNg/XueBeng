@@ -76,7 +76,7 @@ summary::-webkit-details-marker { display: none; }
 .period__arrow:not(:disabled):hover, .period-menu__trigger:hover { background: #f0f6f2; }
 .period__arrow:disabled { color: #a1b0a8; }
 .period-menu, .basemap-menu { position: relative; min-width: 0; }
-.period-menu__trigger { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 176px; min-height: 42px; padding-inline: 12px; border-inline: 1px solid var(--line); color: #23473b; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.period-menu__trigger { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 214px; min-height: 42px; padding-inline: 12px; border-inline: 1px solid var(--line); color: #23473b; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .period-menu__trigger svg:first-child { color: #417264; }
 .down-icon { color: #547068; flex: 0 0 auto; }
 .menu-surface { position: absolute; z-index: 12; margin-top: 7px; padding: 5px; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 8px 25px #172f2820; }
@@ -199,7 +199,7 @@ summary::-webkit-details-marker { display: none; }
   .page-intro p { margin-top: 6px; font-size: 13px; }
   .period { align-self: flex-start; min-width: 0; }
   .period__controls { min-height: 40px; }
-  .period-menu__trigger { min-height: 38px; min-width: 161px; }
+  .period-menu__trigger { min-height: 38px; min-width: 194px; }
   .workspace-grid { grid-template-columns: minmax(0, 1fr); }
   .map-card { grid-row: 1; height: clamp(403px, 59dvh, 540px); }
   .map-ribbon { top: 11px; left: 10px; }

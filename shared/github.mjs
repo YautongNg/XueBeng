@@ -29,13 +29,13 @@ async function githubFileExists(url, branch, token) {
   return response.ok;
 }
 
-export async function publishMonthOnGitHub({ repository, branch, token }, month, content) {
-  const url = `https://api.github.com/repos/${repository}/contents/data/months/${month}.geojson`;
+export async function publishFileOnGitHub({ repository, branch, token }, fileName, content, datasetLabel) {
+  const url = `https://api.github.com/repos/${repository}/contents/data/months/${fileName}`;
   const request = {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      message: `Publish monthly GIS data for ${month}`,
+      message: `Publish ${datasetLabel} data: ${fileName}`,
       content,
       branch: branch || undefined,
     }),
@@ -59,7 +59,7 @@ export async function publishMonthOnGitHub({ repository, branch, token }, month,
       throw new HttpError(502, 'GitHub 拒绝发布。请确认令牌已为目标仓库授予 Contents 读写权限。');
     }
     if (status === 409 || status === 422) {
-      if (await githubFileExists(url, branch, token)) throw new HttpError(409, '该月份已经发布。');
+      if (await githubFileExists(url, branch, token)) throw new HttpError(409, '该月份和数据类型已经发布。');
       // A concurrent commit for a different month can move the branch between GitHub's checks.
       if (status === 409 && attempt === 0) continue;
     }

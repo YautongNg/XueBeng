@@ -31,15 +31,14 @@ await removeGeneratedPath(join(dataOutput, 'months'));
 await removeGeneratedPath(join(output, 'demo', 'months'));
 if (!source.demo) await removeGeneratedPath(join(output, 'demo', 'catalog.json'));
 
-if (source.months.length > 0) {
+if (source.entries.length > 0) {
   const assets = join(output, source.demo ? 'demo' : 'data');
   await mkdir(assets, { recursive: true });
   await verifyOutputPath(assets);
   const monthsOutput = join(assets, 'months');
   await mkdir(monthsOutput, { recursive: true });
-  for (const month of source.months) {
-    const fileName = `${month}.geojson`;
-    await copyFile(join(source.directory, fileName), join(monthsOutput, fileName));
+  for (const entry of source.entries) {
+    await copyFile(join(source.directory, entry.fileName), join(monthsOutput, entry.fileName));
   }
 }
 

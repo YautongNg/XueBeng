@@ -1,9 +1,40 @@
 export const maxUploadBytes = 15 * 1024 * 1024;
 const monthPattern = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/;
+const dataNamePattern = /^([0-9]{4}-(?:0[1-9]|1[0-2]))(?:-(risk|snowdepth))?$/;
 const supportedCrsName = /^(?:EPSG:4326|(?:OGC:)?CRS84|urn:ogc:def:crs:(?:EPSG:[^:]*:4326|OGC:[^:]*:CRS84)|https?:\/\/www\.opengis\.net\/def\/crs\/(?:EPSG\/[^/]+\/4326|OGC\/[^/]+\/CRS84))$/i;
+
+export const datasets = Object.freeze({
+  risk: { label: '雪崩风险', suffix: '' },
+  snowdepth: { label: '雪深', suffix: '-snowdepth' },
+});
 
 export function isMonth(month) {
   return typeof month === 'string' && month.length === 7 && monthPattern.test(month);
+}
+
+export function isDataset(dataset) {
+  return typeof dataset === 'string' && Object.hasOwn(datasets, dataset);
+}
+
+export function entryId(month, dataset = 'risk') {
+  return dataset === 'risk' ? month : `${month}-${dataset}`;
+}
+
+export function parseDataFile(fileName) {
+  if (typeof fileName !== 'string' || !fileName.endsWith('.geojson')) return null;
+  const match = dataNamePattern.exec(fileName.slice(0, -'.geojson'.length));
+  if (!match) return null;
+  const dataset = match[2] ?? 'risk';
+  return {
+    id: entryId(match[1], dataset),
+    month: match[1],
+    dataset,
+    fileName,
+  };
+}
+
+export function dataFileName(month, dataset = 'risk') {
+  return `${month}${datasets[dataset].suffix}.geojson`;
 }
 
 function isRecord(value) {
